@@ -13,20 +13,21 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build JARVIS AI
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check and extract archive
+      - name: Extract JARVIS AI
         shell: bash
         run: |
-          ZIP="JARVIS_AI_Android_Project.zip"
+          ZIP="JARVIS_AI.zip"
 
           if [ ! -f "$ZIP" ]; then
-            echo "::error::Archive $ZIP not found in repository root"
+            echo "::error::JARVIS_AI.zip not found in repository root"
+            ls -la
             exit 1
           fi
 
@@ -41,14 +42,14 @@ jobs:
             -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "::error::Android settings.gradle not found"
+            echo "::error::settings.gradle not found in archive"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
 
           if [ ! -d "$PROJECT_DIR/app" ]; then
-            echo "::error::Android app module not found"
+            echo "::error::app module not found"
             exit 1
           fi
 
@@ -84,13 +85,13 @@ jobs:
             -type f -name '*.apk' -print -quit)
 
           if [ -z "$APK" ]; then
-            echo "::error::APK file was not generated"
+            echo "::error::APK was not generated"
             exit 1
           fi
 
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
-      - name: Upload JARVIS AI APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-AI-APK
