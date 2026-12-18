@@ -4,12 +4,8 @@ name: Build JARVIS AI APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main, master]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   build:
@@ -19,58 +15,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract JARVIS AI project
+        run: |
+          set -e
+          mkdir -p extracted
+          unzip -o JARVIS_AI_Project_Phase2.zip -d extracted
+          PROJECT_DIR=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
+          test -n "$PROJECT_DIR"
+          cp -a "$PROJECT_DIR"/. .
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android tools
+        run: |
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract Android project
-        run: |
-          mkdir -p extracted
-          unzip -q Jarvis_AI_Starter_Zip.zip -d extracted
-
-      - name: Find project files
-        id: project
-        shell: bash
-        run: |
-          SETTINGS=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found inside ZIP"
-            find extracted -maxdepth 5 -type f | sort
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$SETTINGS")
-
-          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "ERROR: app/build.gradle not found"
-            exit 1
-          fi
-
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project found: $PROJECT_DIR"
-
       - name: Build APK
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-AI-APK
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          path: app/build/outputs/apk/debug/app-debug.apk
