@@ -1,6 +1,4 @@
 
-
-
 name: Build JARVIS APK
 
 on:
@@ -11,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,6 +23,7 @@ jobs:
           PROJECT_DIR=$(find inner -name settings.gradle -printf '%h\n' | head -n 1)
           test -n "$PROJECT_DIR"
           cp -a "$PROJECT_DIR"/. .
+          sed -i 's/PackageManager pm = getPackageManager();/android.content.pm.PackageManager pm = getPackageManager();/' app/src/main/java/com/jarvis/family/MainActivity.java
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,3 +44,4 @@ jobs:
         with:
           name: JARVIS-FAMILY-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
