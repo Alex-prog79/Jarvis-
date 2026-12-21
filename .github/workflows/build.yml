@@ -1,4 +1,5 @@
 
+
 name: Build JARVIS AI Hybrid APK
 
 on:
@@ -15,6 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,16 +34,21 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Locate Android SDK Manager
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
+          test -n "$SDKMANAGER"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "Using: $SDKMANAGER"
 
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+        run: |
+          yes | "$SDKMANAGER" --licenses
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-35"
-          sdkmanager "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35"
+          "$SDKMANAGER" "build-tools;35.0.0"
 
       - name: Unpack JARVIS project
         run: |
@@ -50,7 +59,8 @@ jobs:
           test -f .jarvis_unpack/app/build.gradle.kts
 
       - name: Build debug APK
-        run: gradle --no-daemon -p .jarvis_unpack :app:assembleDebug
+        run: |
+          gradle --no-daemon -p .jarvis_unpack :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
