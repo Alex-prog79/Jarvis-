@@ -1,5 +1,4 @@
 
-
 name: Build JARVIS AI Hybrid APK
 
 on:
@@ -16,9 +15,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,21 +30,16 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Locate Android SDK Manager
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
-          test -n "$SDKMANAGER"
-          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-          echo "Using: $SDKMANAGER"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Accept Android SDK licenses
-        run: |
-          yes | "$SDKMANAGER" --licenses
+        run: yes | sdkmanager --licenses || true
 
       - name: Install Android SDK packages
         run: |
-          "$SDKMANAGER" "platforms;android-35"
-          "$SDKMANAGER" "build-tools;35.0.0"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
 
       - name: Unpack JARVIS project
         run: |
@@ -58,9 +49,37 @@ jobs:
           test -f .jarvis_unpack/settings.gradle.kts
           test -f .jarvis_unpack/app/build.gradle.kts
 
-      - name: Build debug APK
+      - name: Fix Java and Kotlin targets
         run: |
-          gradle --no-daemon -p .jarvis_unpack :app:assembleDebug
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path(".jarvis_unpack/app/build.gradle.kts")
+          s = p.read_text()
+
+          old = "    buildFeatures { compose = true }"
+          new = """    buildFeatures {
+              compose = true
+          }
+
+          compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }
+
+          kotlinOptions {
+              jvmTarget = "17"
+          }"""
+
+          if old not in s:
+              raise SystemExit("Не найден блок buildFeatures в app/build.gradle.kts")
+
+          p.write_text(s.replace(old, new, 1))
+          print("Java и Kotlin настроены на JVM 17")
+          PY
+
+      - name: Build debug APK
+        run: gradle --no-daemon -p .jarvis_unpack :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
